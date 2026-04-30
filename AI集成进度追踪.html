@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 助手集成进度追踪 — ACC × CSS</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f7;
+    --bg3: #ebebed;
+    --text: #1d1d1f;
+    --text2: #6e6e73;
+    --text3: #aeaeb2;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --green: #34c759;
+    --green-bg: #edfaf1;
+    --green-text: #1a7a35;
+    --green-border: rgba(52,199,89,0.35);
+    --amber: #ff9f0a;
+    --amber-bg: #fff8ec;
+    --amber-text: #7a4a00;
+    --amber-border: rgba(255,159,10,0.35);
+    --blue: #0071e3;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg2: #2c2c2e;
+      --bg3: #3a3a3c;
+      --text: #f5f5f7;
+      --text2: #aeaeb2;
+      --text3: #6e6e73;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --green-bg: #0d2e18;
+      --green-text: #34c759;
+      --green-border: rgba(52,199,89,0.3);
+      --amber-bg: #2e1f00;
+      --amber-text: #ff9f0a;
+      --amber-border: rgba(255,159,10,0.3);
+    }
+  }
+  body {
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: var(--bg2);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 720px; margin: 0 auto; }
+
+  .header { margin-bottom: 1.5rem; }
+  .header-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: .75rem; }
+  .title { font-size: 22px; font-weight: 600; color: var(--text); }
+  .subtitle { font-size: 13px; color: var(--text2); margin-top: 3px; }
+  .overall-pct { font-size: 32px; font-weight: 600; color: var(--text); text-align: right; line-height: 1; }
+  .overall-note { font-size: 11px; color: var(--text2); text-align: right; margin-top: 2px; }
+  .overall-track { height: 5px; background: var(--bg3); border-radius: 999px; overflow: hidden; }
+  .overall-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width .5s ease; }
+
+  .hint { font-size: 11px; color: var(--text3); margin: 1rem 0 .75rem; }
+
+  .phase-row { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.25rem; }
+  .ph { flex: 1; padding: 10px 12px; border-right: 1px solid var(--border); cursor: pointer; transition: background .15s; user-select: none; }
+  .ph:last-child { border-right: none; }
+  .ph:hover { filter: brightness(.97); }
+  .ph.done { background: var(--green-bg); }
+  .ph.active { background: var(--amber-bg); }
+  .ph.pending { background: var(--bg); }
+  .ph-lbl { font-size: 10px; font-weight: 500; color: var(--text2); margin-bottom: 2px; display: flex; align-items: center; gap: 5px; }
+  .ph-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .ph-dot.done { background: var(--green); }
+  .ph-dot.active { background: var(--amber); }
+  .ph-dot.pending { background: var(--text3); }
+  .ph-name { font-size: 11px; font-weight: 600; color: var(--text); }
+
+  .dept-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.25rem; }
+  @media (max-width: 520px) { .dept-grid { grid-template-columns: 1fr; } }
+  .dept-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+  .card-css { border-top: 2.5px solid var(--green); }
+  .card-acc { border-top: 2.5px solid var(--amber); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .dept-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .dept-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .badge { font-size: 10px; font-weight: 600; padding: 3px 9px; border-radius: 20px; white-space: nowrap; }
+  .badge-ok { background: var(--green-bg); color: var(--green-text); }
+  .badge-warn { background: var(--amber-bg); color: var(--amber-text); }
+  .pct-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 7px; }
+  .pct-num { font-size: 26px; font-weight: 600; color: var(--text); }
+  .pct-lbl { font-size: 11px; color: var(--text2); }
+  .bar-track { height: 4px; background: var(--bg3); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width .5s ease; }
+  .fill-green { background: var(--green); }
+  .fill-amber { background: var(--amber); }
+
+  .task-list { list-style: none; }
+  .task-item { display: flex; align-items: flex-start; gap: 9px; padding: 7px 6px; border-top: 1px solid var(--border); cursor: pointer; border-radius: 6px; transition: background .1s; user-select: none; }
+  .task-item:first-child { border-top: none; }
+  .task-item:hover { background: var(--bg2); }
+  .task-item:active { background: var(--bg3); }
+  .task-cb { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--border2); flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; font-size: 10px; transition: all .15s; }
+  .task-cb.chk-green { background: var(--green-bg); border-color: var(--green); color: var(--green-text); }
+  .task-cb.chk-amber { background: var(--amber-bg); border-color: var(--amber); color: var(--amber-text); }
+  .task-text { font-size: 12px; color: var(--text); line-height: 1.5; flex: 1; transition: color .15s; }
+  .task-text.done { color: var(--text3); text-decoration: line-through; }
+
+  .action-box { background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 1.25rem; }
+  .action-title { font-size: 12px; font-weight: 600; color: var(--amber-text); margin-bottom: 6px; }
+  .action-desc { font-size: 11px; color: var(--text); margin-bottom: 8px; line-height: 1.6; }
+  .action-steps { padding-left: 16px; }
+  .action-steps li { font-size: 11px; color: var(--text); padding: 2px 0; line-height: 1.6; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+  .stat-lbl { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 600; color: var(--text); }
+  .stat-note { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }
+  .ts { font-size: 10px; color: var(--text3); }
+  .reset-btn { font-size: 11px; color: var(--text3); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; transition: all .15s; }
+  .reset-btn:hover { border-color: var(--border2); color: var(--text2); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-row">
+      <div>
+        <p class="title">AI 助手集成进度</p>
+        <p class="subtitle">ACC × CSS 部门合作 — 点击任意项目更新状态</p>
+      </div>
+      <div>
+        <p class="overall-pct" id="overall-pct">—</p>
+        <p class="overall-note">整体完成度</p>
+      </div>
+    </div>
+    <div class="overall-track"><div class="overall-fill" id="overall-bar" style="width:0%"></div></div>
+  </div>
+
+  <p class="hint">点击阶段标签切换状态 &nbsp;·&nbsp; 点击任务项目勾选完成 &nbsp;·&nbsp; 进度自动保存在本机浏览器</p>
+
+  <div class="phase-row" id="phases">
+    <div class="ph done" data-state="done" onclick="cyclePhase(this)">
+      <p class="ph-lbl"><span class="ph-dot done"></span><span class="ph-st">已完成</span></p>
+      <p class="ph-name">启动 & 规划</p>
+    </div>
+    <div class="ph done" data-state="done" onclick="cyclePhase(this)">
+      <p class="ph-lbl"><span class="ph-dot done"></span><span class="ph-st">已完成</span></p>
+      <p class="ph-name">CSS 数据导入</p>
+    </div>
+    <div class="ph active" data-state="active" onclick="cyclePhase(this)">
+      <p class="ph-lbl"><span class="ph-dot active"></span><span class="ph-st">进行中</span></p>
+      <p class="ph-name">ACC 数据整理</p>
+    </div>
+    <div class="ph pending" data-state="pending" onclick="cyclePhase(this)">
+      <p class="ph-lbl"><span class="ph-dot pending"></span><span class="ph-st">待启动</span></p>
+      <p class="ph-name">ACC 数据导入</p>
+    </div>
+    <div class="ph pending" data-state="pending" onclick="cyclePhase(this)">
+      <p class="ph-lbl"><span class="ph-dot pending"></span><span class="ph-st">待启动</span></p>
+      <p class="ph-name">全面上线测试</p>
+    </div>
+  </div>
+
+  <div class="dept-grid">
+    <div class="dept-card card-css">
+      <div class="card-head">
+        <div><p class="dept-name">CSS 部门</p><p class="dept-sub">Channel Service Support</p></div>
+        <span class="badge badge-ok" id="css-badge">顺利推进</span>
+      </div>
+      <div class="pct-row"><span class="pct-num" id="css-pct">—</span><span class="pct-lbl">任务完成</span></div>
+      <div class="bar-track"><div class="bar-fill fill-green" id="css-bar" style="width:0%"></div></div>
+      <ul class="task-list" id="css-tasks">
+        <li class="task-item" onclick="toggle(this,'green')">
+          <div class="task-cb chk-green">✓</div>
+          <span class="task-text done">知识库文章上传完成</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'green')">
+          <div class="task-cb chk-green">✓</div>
+          <span class="task-text done">大部分数据源已导入</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'green')">
+          <div class="task-cb chk-green">✓</div>
+          <span class="task-text done">AI 助手初步测试通过</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'green')">
+          <div class="task-cb"></div>
+          <span class="task-text">等待 ACC 完成后联合上线</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="dept-card card-acc">
+      <div class="card-head">
+        <div><p class="dept-name">ACC 部门</p><p class="dept-sub">AppleCare Connect</p></div>
+        <span class="badge badge-warn" id="acc-badge">需要行动</span>
+      </div>
+      <div class="pct-row"><span class="pct-num" id="acc-pct">—</span><span class="pct-lbl">任务完成</span></div>
+      <div class="bar-track"><div class="bar-fill fill-amber" id="acc-bar" style="width:0%"></div></div>
+      <ul class="task-list" id="acc-tasks">
+        <li class="task-item" onclick="toggle(this,'amber')">
+          <div class="task-cb chk-amber">✓</div>
+          <span class="task-text done">合作意向确认</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'amber')">
+          <div class="task-cb"></div>
+          <span class="task-text">Ticket Excel 提炼为段落笔记</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'amber')">
+          <div class="task-cb"></div>
+          <span class="task-text">数据提交并导入 data source</span>
+        </li>
+        <li class="task-item" onclick="toggle(this,'amber')">
+          <div class="task-cb"></div>
+          <span class="task-text">AI 助手测试与上线</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="action-box">
+    <p class="action-title">ACC 当前行动项 — 数据格式转换</p>
+    <p class="action-desc">当前数据以 Ticket Number 为主，无法直接导入知识库。建议先完成格式转换：</p>
+    <ol class="action-steps">
+      <li>整理每个 Ticket 的关键内容（问题描述、处理步骤、结果）</li>
+      <li>改写为自然段落笔记形式，去除 Excel 表格结构</li>
+      <li>以文档 / 文本格式提交，准备导入 data source</li>
+    </ol>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-card">
+      <p class="stat-lbl">整体进度</p>
+      <p class="stat-val" id="stat-overall">—</p>
+      <p class="stat-note">全部任务计算</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-lbl">CSS 任务</p>
+      <p class="stat-val" id="stat-css">— / 4</p>
+      <p class="stat-note">项目完成</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-lbl">ACC 任务</p>
+      <p class="stat-val" id="stat-acc">— / 4</p>
+      <p class="stat-note">项目完成</p>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p class="ts" id="ts-label">尚未更新</p>
+    <button class="reset-btn" onclick="resetAll()">重置进度</button>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'ai-progress-v1';
+
+function saveState() {
+  const tasks = {};
+  document.querySelectorAll('.task-item').forEach((item, i) => {
+    const cb = item.querySelector('.task-cb');
+    tasks[i] = cb.className;
+  });
+  const phases = {};
+  document.querySelectorAll('.ph').forEach((ph, i) => {
+    phases[i] = ph.dataset.state;
+  });
+  const now = new Date().toISOString();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, phases, ts: now })); } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const { tasks, phases, ts } = JSON.parse(raw);
+    const items = document.querySelectorAll('.task-item');
+    items.forEach((item, i) => {
+      if (tasks[i] === undefined) return;
+      const cb = item.querySelector('.task-cb');
+      const txt = item.querySelector('.task-text');
+      cb.className = tasks[i];
+      const isChecked = cb.classList.contains('chk-green') || cb.classList.contains('chk-amber');
+      txt.classList.toggle('done', isChecked);
+    });
+    document.querySelectorAll('.ph').forEach((ph, i) => {
+      if (phases[i]) applyPhaseState(ph, phases[i]);
+    });
+    if (ts) {
+      const d = new Date(ts);
+      setTimestamp(d);
+    }
+  } catch(e) {}
+}
+
+function setTimestamp(d) {
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('ts-label').textContent =
+    '最后更新：' + d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function countChecked(listId) {
+  const items = document.querySelectorAll('#' + listId + ' .task-cb');
+  let done = 0;
+  items.forEach(cb => { if (cb.classList.contains('chk-green') || cb.classList.contains('chk-amber')) done++; });
+  return { done, total: items.length };
+}
+
+function updateAll() {
+  const css = countChecked('css-tasks');
+  const acc = countChecked('acc-tasks');
+  const total = css.total + acc.total;
+  const totalDone = css.done + acc.done;
+  const cssPct = Math.round(css.done / css.total * 100);
+  const accPct = Math.round(acc.done / acc.total * 100);
+  const overallPct = Math.round(totalDone / total * 100);
+
+  document.getElementById('css-pct').textContent = cssPct + '%';
+  document.getElementById('acc-pct').textContent = accPct + '%';
+  document.getElementById('overall-pct').textContent = overallPct + '%';
+  document.getElementById('css-bar').style.width = cssPct + '%';
+  document.getElementById('acc-bar').style.width = accPct + '%';
+  document.getElementById('overall-bar').style.width = overallPct + '%';
+  document.getElementById('stat-overall').textContent = overallPct + '%';
+  document.getElementById('stat-css').textContent = css.done + ' / ' + css.total;
+  document.getElementById('stat-acc').textContent = acc.done + ' / ' + acc.total;
+
+  const cssBadge = document.getElementById('css-badge');
+  cssBadge.textContent = cssPct === 100 ? '已完成' : '顺利推进';
+  cssBadge.className = 'badge ' + (cssPct === 100 ? 'badge-ok' : 'badge-ok');
+
+  const accBadge = document.getElementById('acc-badge');
+  accBadge.textContent = accPct === 100 ? '已完成' : accPct >= 50 ? '进行中' : '需要行动';
+  accBadge.className = 'badge ' + (accPct >= 75 ? 'badge-ok' : 'badge-warn');
+}
+
+function toggle(item, color) {
+  const cb = item.querySelector('.task-cb');
+  const txt = item.querySelector('.task-text');
+  const cls = 'chk-' + color;
+  if (cb.classList.contains(cls)) {
+    cb.className = 'task-cb';
+    cb.textContent = '';
+    txt.classList.remove('done');
+  } else {
+    cb.className = 'task-cb ' + cls;
+    cb.textContent = '✓';
+    txt.classList.add('done');
+  }
+  updateAll();
+  setTimestamp(new Date());
+  saveState();
+}
+
+function applyPhaseState(el, state) {
+  const labels = { done: '已完成', active: '进行中', pending: '待启动' };
+  el.dataset.state = state;
+  el.className = 'ph ' + state;
+  const dot = el.querySelector('.ph-dot');
+  dot.className = 'ph-dot ' + state;
+  el.querySelector('.ph-st').textContent = labels[state];
+}
+
+function cyclePhase(el) {
+  const states = ['pending', 'active', 'done'];
+  const cur = el.dataset.state;
+  const next = states[(states.indexOf(cur) + 1) % states.length];
+  applyPhaseState(el, next);
+  setTimestamp(new Date());
+  saveState();
+}
+
+function resetAll() {
+  if (!confirm('确认重置所有进度？')) return;
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  location.reload();
+}
+
+loadState();
+updateAll();
+</script>
+</body>
+</html>
